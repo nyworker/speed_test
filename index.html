@@ -66,6 +66,11 @@
   table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tr.filters th { padding-bottom: 2px; border-bottom: 0; }
+  tr.filters input {
+    width: 100%; min-width: 60px; padding: 3px 6px; border-radius: 5px; font: inherit; font-weight: 400;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
   .warn { color: var(--danger); font-weight: 600; font-size: 13px; margin-top: 6px; }
   .pagever { color: var(--muted); font-size: 13px; font-weight: 400; }
   .version { color: var(--muted); font-size: 12px; text-align: center; margin-top: 24px; }
@@ -79,7 +84,7 @@
 </head>
 <body>
 <main>
-  <h1>Bandwidth Test <small class="pagever">v1.4</small></h1>
+  <h1>Bandwidth Test <small class="pagever">v1.5</small></h1>
   <p class="sub">Measure download and upload throughput to this server, with an adjustable bandwidth limit.</p>
 
   <section class="card">
@@ -133,7 +138,10 @@
   <section class="card wide">
     <div class="table-wrap">
     <table>
-      <thead><tr><th>Time</th><th>Test</th><th>Duration</th><th>Source</th><th>Destination</th><th>Limit</th><th>Avg</th><th>Peak</th><th>Data</th></tr></thead>
+      <thead>
+        <tr class="filters" id="filters"></tr>
+        <tr><th>Time</th><th>Test</th><th>Duration</th><th>Source</th><th>Destination</th><th>Limit</th><th>Avg</th><th>Peak</th><th>Data</th></tr>
+      </thead>
       <tbody id="history"><tr><td colspan="9" class="hint">No tests yet.</td></tr></tbody>
     </table>
     </div>
@@ -356,7 +364,28 @@ async function runUpload(meter, signal) {
 }
 
 // ---- Shared results (stored on the server, newest first) ----
+let historyRows = [];
+const filterInputs = [];
+for (const th of $('filters').nextElementSibling.children) {
+  const cell = document.createElement('th');
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = 'Filter';
+  input.setAttribute('aria-label', `Filter ${th.textContent}`);
+  input.addEventListener('input', drawHistory);
+  filterInputs.push(input);
+  cell.appendChild(input);
+  $('filters').appendChild(cell);
+}
+
 function renderHistory(rows) {
+  historyRows = rows;
+  drawHistory();
+}
+
+function drawHistory() {
+  const rows = historyRows;
+  const filters = filterInputs.map(i => i.value.trim().toLowerCase());
   const tbody = $('history');
   tbody.innerHTML = '';
   if (!rows.length) {
@@ -377,9 +406,11 @@ function renderHistory(rows) {
       r.peak_mbps ? `${fmtMbps(r.peak_mbps)} Mbps` : '–',
       fmtBytes(r.bytes),
     ];
+    if (filters.some((f, i) => f && !String(cells[i]).toLowerCase().includes(f))) continue;
     for (const text of cells) { const td = document.createElement('td'); td.textContent = text; tr.appendChild(td); }
     tbody.appendChild(tr);
   }
+  if (!tbody.children.length) tbody.innerHTML = '<tr><td colspan="9" class="hint">No tests match the filters.</td></tr>';
 }
 
 function loadHistory() {
